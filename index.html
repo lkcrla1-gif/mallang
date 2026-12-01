@@ -82,6 +82,20 @@ body{background:var(--sky);background-image:linear-gradient(180deg,var(--sky) 0%
 .node.special{border-color:#ffd447;box-shadow:0 0 0 4px #fff3b0,0 6px 0 rgba(0,0,0,.15),0 10px 18px rgba(201,150,0,.25)}
 .node .tag{position:absolute;left:50%;top:-30px;transform:translateX(-50%);background:var(--lemon);color:#7a4300;font-size:12px;padding:2px 8px;border-radius:10px;white-space:nowrap;text-shadow:none}
 .node .gift{position:absolute;right:-16px;top:-12px;width:34px;height:34px}
+.jbtn.rankbtn{display:block;margin:16px auto 0;width:min(300px,100%);background:linear-gradient(180deg,#8fd0ff,#3f9cff);box-shadow:0 5px 0 #1f6fd0,0 10px 18px rgba(31,111,208,.25);text-shadow:0 2px 0 rgba(20,70,150,.35)}
+.jbtn.rankbtn:active{box-shadow:0 1px 0 #1f6fd0}
+.rankbtn small{display:block;font-size:14px;opacity:.95}
+.rkinfo{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;font-size:15px;color:var(--ink);padding:6px}
+.rkinfo b{font-weight:400;color:var(--berry-deep)}
+.rklist{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;text-align:left;max-height:38vh;overflow:auto;touch-action:pan-y}
+.rklist li{display:flex;gap:10px;align-items:center;background:#fff;border-radius:12px;padding:6px 10px;font-size:16px}
+.rklist li.me{background:#fff3b0}
+.rklist .rk{width:24px;text-align:center;color:var(--berry)}
+.rklist .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rklist .sc{font-variant-numeric:tabular-nums;color:var(--berry-deep)}
+.rklab{display:block;margin-top:14px;font-size:14px;color:var(--ink-soft)}
+.rkin{margin-top:6px;width:100%;box-sizing:border-box;font-family:var(--font-display);font-size:20px;padding:10px 12px;border:3px solid #ffd0e4;border-radius:14px;text-align:center;color:var(--ink);background:#fff;-webkit-user-select:text;user-select:text}
+.rkin:focus{outline:none;border-color:var(--berry)}
 .node .gift.got{filter:grayscale(1);opacity:.45}
 #stage{flex:1;min-height:0;position:relative;margin-left:-14px;margin-right:-14px;margin-top:2px}
 #game{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
@@ -138,7 +152,7 @@ body{background:var(--sky);background-image:linear-gradient(180deg,var(--sky) 0%
 <canvas id="sky"></canvas>
 <div id="app">
   <div id="hud">
-    <div class="pill"><small>남은 횟수</small><div id="moves">20</div></div>
+    <div class="pill"><small id="movesLbl">남은 횟수</small><div id="moves">20</div></div>
     <div id="mascotWrap"><canvas id="mascot" width="200" height="200"></canvas><div id="bubble" hidden></div></div>
     <div class="pill" id="scorePill"><small>점수</small><div id="score">0</div><div id="bar"><div id="fill"></div><i class="mk" id="mk0">★</i><i class="mk" id="mk1">★</i><i class="mk" id="mk2">★</i></div></div>
   </div>
@@ -157,6 +171,7 @@ body{background:var(--sky);background-image:linear-gradient(180deg,var(--sky) 0%
     <h1 class="logo">말랑말랑<span>젤리마을</span></h1>
     <canvas id="homeMascot" width="200" height="200"></canvas>
     <div class="tot" id="tot">★ 0 / 30</div> <div class="tot" id="nextGift"></div>
+    <button class="jbtn rankbtn" id="btnRank">20초 랭킹전<small id="rkBest"></small></button>
     <div class="path" id="path"></div>
     <div class="hint">같은 젤리 친구 3개를 이어서 터뜨려요.<br>한 판에 1분 정도, 10판이면 젤리마을 완주!</div>
   </div>
@@ -404,7 +419,7 @@ const cvs=$('#game'),ctx=cvs.getContext('2d');
 let DPR=1,W=0,H=0,CS=40,ox=0,oy=0,ROWS=9;
 let L=null,LI=0,grid=[],mask=[],cloud=[],vrows=[],PAL=[];
 let goals=[],moves=0,score=0,shown=0,cascade=0,hammers=1,hammerMode=false,extraUsed=false;
-let playing=false,busy=false,sel=null,drag=null,hint=null,lastAct=0,T=0,shake=0,lastPop=0,lastLand=0,uid=0;
+let timeLeft=0,lastTick=0,playing=false,busy=false,sel=null,drag=null,hint=null,lastAct=0,T=0,shake=0,lastPop=0,lastLand=0,uid=0;
 const fx=[],dying=[],waiters=[];
 let boardBg=null,clipP=null,goalEls=[];
 
@@ -445,19 +460,19 @@ function drawSky(dt){sg.setTransform(DPR,0,0,DPR,0,0);sg.clearRect(0,0,SW,SH);
   sg.fillStyle=['#ff8fb6','#ffe066','#9fdcff'][f.k];if(f.k===0)heartPath(sg,f.s);else if(f.k===1)starPath(sg,f.s);else{sg.beginPath();sg.arc(0,0,f.s*0.7,0,7);}sg.fill();sg.restore();}}
 
 /* ---------- 보드 생성 ---------- */
-function buildLevel(i){
- L=LEVELS[i];LI=i;ROWS=L.map.length;PAL=[...Array(L.colors).keys()];
+function buildLevel(i,def){
+ L=def||LEVELS[i];LI=i;timeLeft=L.timed||0;ROWS=L.map.length;PAL=[...Array(L.colors).keys()];
  mask=[];cloud=[];grid=[];
  for(let r=0;r<ROWS;r++){mask[r]=[];cloud[r]=[];grid[r]=[];const row=L.map[r].padEnd(COLS,' ');
   for(let c=0;c<COLS;c++){const ch=row[c];mask[r][c]=ch!==' ';cloud[r][c]=ch==='c'?1:ch==='C'?2:0;grid[r][c]=null;}}
  vrows=[];for(let c=0;c<COLS;c++){vrows[c]=[];for(let r=0;r<ROWS;r++)if(mask[r][c])vrows[c].push(r);}
- moves=L.moves;score=0;shown=0;hammers=1+(SAVE.ham||0);hammerMode=false;extraUsed=false;sel=null;hint=null;drag=null;cascade=0;fx.length=0;dying.length=0;
- L.st=[L.moves*100,L.moves*380,L.moves*650];
+ moves=L.moves;score=0;shown=0;hammers=L.timed?0:1+(SAVE.ham||0);hammerMode=false;extraUsed=false;sel=null;hint=null;drag=null;cascade=0;fx.length=0;dying.length=0;
+ L.st=L.timed?[4000,10000,18000]:[L.moves*100,L.moves*380,L.moves*650];
  goals=L.goals.map(g=>({...g,got:0}));
  for(const g of goals){
   if(g.t==='cloud'){g.n=0;for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)g.n+=cloud[r][c];}
   if(g.t==='box'){g.n=0;for(const row of L.map)for(const ch of row)if(ch==='b'||ch==='B')g.n++;}}
- fillBoard();if(SAVE.rb)giveRainbow();layout();buildGoalsUI();updHUD();
+ fillBoard();if(SAVE.rb&&!L.timed)giveRainbow();layout();buildGoalsUI();updHUD();
  const p=L.st;['mk0','mk1','mk2'].forEach((id,k)=>{const e=$('#'+id);e.style.left=(p[k]/p[2]*100-(k===2?3:0))+'%';e.classList.remove('on');});
 }
 function giveRainbow(){const c=[];for(let r=2;r<ROWS-2;r++)for(let cc=1;cc<COLS-1;cc++){const t=grid[r][cc];if(t&&t.kind==='n')c.push(t);}
@@ -659,6 +674,7 @@ async function trySwap(a,b){
 function goalsDone(){return goals.every(g=>g.got>=g.n);}
 async function afterTurn(){
  updHUD();
+ if(L.timed){if(!findMove())await shuffle();return;}
  if(goalsDone()){await fever();win();return;}
  if(moves<=0){lose();return;}
  if(moves===5)say('5번 남았어, 힘내!');
@@ -721,9 +737,12 @@ function update(dt){
   if(d.t>d.delay+0.32)dying.splice(i,1);}
  for(let i=fx.length-1;i>=0;i--){const p=fx[i];if(p.delay>0){p.delay-=dt;continue;}p.t+=dt;p.life-=dt;p.x+=(p.vx||0)*dt;p.y+=(p.vy||0)*dt;p.vy=(p.vy||0)+(p.g||0)*dt;if(p.vr)p.rot+=p.vr*dt;if(p.life<=0)fx.splice(i,1);}
  if(shake>0)shake=Math.max(0,shake-dt*30);
+ if(L&&L.timed){if(playing){timeLeft=Math.max(0,timeLeft-dt);const sec=Math.ceil(timeLeft);if(sec<=5&&sec!==lastTick&&sec>0){lastTick=sec;A.s('click');}
+   if(timeLeft<=0){playing=false;sel=null;drag=null;hint=null;bigText('시간 끝!');(async()=>{await until(()=>!busy);await time(600);rankEnd();})();}}
+  const e=$('#moves'),v=String(Math.ceil(timeLeft));if(e.textContent!==v)e.textContent=v;e.classList.toggle('low',timeLeft<=5&&timeLeft>0);}
  if(L){shown+=(score-shown)*Math.min(1,dt*8);if(Math.abs(score-shown)<1)shown=score;$('#score').textContent=Math.round(shown).toLocaleString();
   $('#fill').style.width=Math.min(100,shown/L.st[2]*100)+'%';for(let k=0;k<3;k++)$('#mk'+k).classList.toggle('on',shown>=L.st[k]);}
- if(playing&&!busy&&!hint&&!hammerMode&&T-lastAct>(LI===0?2.5:5)){const m=findMove();if(m)hint=[grid[m[0].r][m[0].c],grid[m[1].r][m[1].c]];}
+ if(playing&&!busy&&!hint&&!hammerMode&&T-lastAct>(LI===0||L.timed?2.5:5)){const m=findMove();if(m)hint=[grid[m[0].r][m[0].c],grid[m[1].r][m[1].c]];}
  if(hint&&(busy||T-lastAct<0.1))hint=null;
 }
 function drawTile(t){
@@ -791,13 +810,14 @@ function gLong(g){if(g.t==='col')return [COLORS[g.c].name+' '+g.n+'개 모으기
  if(g.t==='cloud')return ['분홍 구름 '+g.n+'겹 모두 걷기','구름 위의 젤리를 터뜨리면 한 겹씩 걷혀요. 진한 구름은 두 번!'];
  if(g.t==='box')return ['선물상자 '+g.n+'개 열기','상자 바로 옆에서 젤리를 터뜨려요.'+(L.map.some(r=>r.includes('B'))?' 초코 상자는 두 번 두드려야 열려요.':'')];
  return ['아기 고양이 '+g.n+'마리 구출','고양이 아래 젤리를 터뜨려 맨 아래 칸(분홍 화살표)까지 내려보내요.'];}
-function buildGoalsUI(){const box=$('#goals');box.innerHTML='';box.style.setProperty('--n',goals.length);
+function buildGoalsUI(){const box=$('#goals');box.innerHTML='';box.style.setProperty('--n',Math.max(1,goals.length));
+ if(L.timed){goalEls=[];const d=document.createElement('div');d.className='rkinfo';d.append('20초 동안 최대한 높은 점수!');const b=document.createElement('b');b.textContent='내 최고 '+RANK.best().toLocaleString()+'점';d.append(b);box.append(d);return;}
  goalEls=goals.map(g=>{const d=document.createElement('div');d.className='goal';d.innerHTML=`<img src="${iconURL(g)}" alt=""><div class="gtx"><div class="gname">${gLabel(g)}</div><div class="gnum"><b></b><small>남음</small></div><div class="gbar"><i></i></div></div>`;
   box.append(d);return {d,b:d.querySelector('b'),s:d.querySelector('small'),bar:d.querySelector('.gbar i'),done:false};});updGoals();}
 function updGoals(){goals.forEach((g,i)=>{const e=goalEls[i];if(!e)return;const left=Math.max(0,g.n-g.got);e.b.textContent=left?left:'완료!';e.s.hidden=!left;e.bar.style.width=(Math.min(1,g.got/g.n)*100)+'%';e.d.classList.toggle('done',!left);
   if(!left&&!e.done){e.done=true;if(playing&&!goalsDone()){bigText(gLabel(g)+' 완료!');say('미션 하나 완료!');setTimeout(()=>A.s('create'),200);}}});}
 function bumpGoal(i){const e=goalEls[i];if(!e)return;e.d.classList.remove('bump');void e.d.offsetWidth;e.d.classList.add('bump');}
-function updHUD(){$('#moves').textContent=moves;$('#moves').classList.toggle('low',moves<=5&&playing);$('#lvName').textContent='레벨 '+(LI+1)+' · '+(L?L.name:'');
+function updHUD(){const tm=L&&L.timed;$('#movesLbl').textContent=tm?'남은 시간':'남은 횟수';if(!tm){$('#moves').textContent=moves;$('#moves').classList.toggle('low',moves<=5&&playing);}$('#lvName').textContent=tm?'20초 랭킹전':'레벨 '+(LI+1)+' · '+(L?L.name:'');
  $('#hamN').textContent=hammers;$('#btnHammer').classList.toggle('on',hammerMode);$('#btnHammer').disabled=hammers<=0;updGoals();}
 
 /* ---------- 화면 전환 ---------- */
@@ -848,6 +868,31 @@ function lose(){
  modal(`<h2>아쉬워요~</h2><div class="sub">조금만 더 하면 돼요!</div><div class="mgoals">${left}</div>`,btns);
 }
 const NODECOL=['#ff7fa6','#ffbf3b','#4fb8ff','#a882ff','#4fd18f','#ff9f4d'];
+function esc(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+/* 랭킹 저장소: 지금은 이 기기(localStorage). 온라인 서버를 붙일 때는 이 객체의 list/add만 바꾸면 된다. */
+const RANK={
+ list(){return (SAVE.rank||[]).slice();},
+ best(){const r=SAVE.rank||[];return r.length?r[0].s:0;},
+ add(name,sc){const e={n:name,s:sc,d:Date.now()};SAVE.rank=(SAVE.rank||[]).concat(e).sort((a,b)=>b.s-a.s).slice(0,10);persist();return e;}
+};
+const RANKDEF={name:'20초 랭킹전',moves:999,colors:5,map:[F,F,F,F,F,F,F,F,F],goals:[],timed:20,tip:''};
+function rankListHTML(e){const r=RANK.list();if(!r.length)return '<p class="tip">아직 기록이 없어요. 첫 기록을 남겨 보세요!</p>';
+ return '<ol class="rklist">'+r.map((x,i)=>`<li class="${e&&x.d===e.d?'me':''}"><span class="rk">${i+1}</span><span class="nm">${esc(x.n)}</span><span class="sc">${Number(x.s).toLocaleString()}</span></li>`).join('')+'</ol>';}
+function startRank(){
+ $('#home').hidden=true;buildLevel(99,RANKDEF);playing=false;busy=false;M.mood='idle';M.acc=curAcc();lastTick=0;
+ modal(`<h2>20초 랭킹전</h2><div class="sub">20초 동안 최대한 많이 터뜨려요</div><p class="tip">연속으로 터지거나 특수 젤리끼리 바꾸면 점수가 크게 올라요. 기록은 이 기기에 저장돼요.</p>${rankListHTML(null)}`,
+  [{label:'시작!',fn:()=>{closeModal();A.music();playing=true;lastAct=T;updHUD();say('준비, 시작!');cheer(1);}},{label:'지도',cls:'ghost',fn:()=>{closeModal();showHome();}}]);
+}
+function rankEnd(){
+ A.s('win');confetti(60);cheer(2);say('시간 끝!',1800);
+ const best=RANK.best(),isBest=score>best;
+ modal(`<h2>시간 끝!</h2><div class="bigscore">${score.toLocaleString()}점</div>${isBest&&score>0?'<div class="spc">★ 내 최고 기록! ★</div>':`<p class="tip">내 최고 ${best.toLocaleString()}점</p>`}<label class="rklab" for="rkName">랭킹에 남길 이름</label><input id="rkName" class="rkin" maxlength="8" autocomplete="off" placeholder="이름 (8글자까지)">`,
+  [{label:'기록 남기기',fn:()=>{const n=($('#rkName').value.trim()||'익명').slice(0,8);SAVE.name=n;const e=RANK.add(n,score);showRankBoard(e);}},
+   {label:'남기지 않기',cls:'ghost',fn:()=>showRankBoard(null)}]);
+ $('#rkName').value=SAVE.name||'';
+}
+function showRankBoard(e){modal(`<h2>랭킹</h2><div class="sub">이 기기 TOP 10</div>${rankListHTML(e)}`,
+ [{label:'다시 도전',fn:()=>{closeModal();startRank();}},{label:'지도',cls:'ghost',fn:()=>{closeModal();showHome();}}]);}
 function showHome(){
  playing=false;closeModal();$('#home').hidden=false;M.acc=HM.acc=curAcc();
  const path=$('#path');path.innerHTML='';const pos=['center','flex-end','center','flex-start'];
@@ -866,10 +911,12 @@ function showHome(){
   path.append(row);});
  $('#tot').textContent='★ '+SAVE.st.reduce((a,b)=>a+(b||0),0)+' / 30';
  $('#nextGift').textContent=nextGiftText()||'보물상자 모두 획득!';
+ $('#rkBest').textContent=RANK.best()?'내 최고 '+RANK.best().toLocaleString()+'점':'20초 동안 최고 점수에 도전!';
  HM.jump=1;
 }
 
 /* ---------- 버튼 ---------- */
+$('#btnRank').onclick=()=>{A.init();A.s('click');startRank();};
 $('#btnHome').onclick=()=>{A.init();A.s('click');if(busy)return;showHome();};
 $('#btnHammer').onclick=()=>{A.init();if(!playing||busy||hammers<=0)return;hammerMode=!hammerMode;A.s('click');updHUD();if(hammerMode)say('터뜨릴 젤리를 콕!');};
 $('#btnSound').onclick=()=>{A.init();A.on=!A.on;if(A.on){A.music();A.s('click');}$('#btnSound').style.opacity=A.on?1:0.55;$('#btnSound').setAttribute('aria-pressed',String(!A.on));};
