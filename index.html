@@ -1201,7 +1201,7 @@ function showHome(){
  const today=new Date().toDateString();
  if(SAVE.day!==today){SAVE.day=today;SAVE.coin=(SAVE.coin||0)+100;persist();setGoldChip();
   setTimeout(()=>{if($('#home').hidden||!$('#modal').hidden)return;A.s('create');HM.jump=1;
-   modal(`<div class="ribbon">오늘의 선물</div><img class="chest" src="${BOXURL()}" alt=""><p>매일 놀러 오면 골드 100개를 줘요.<br>골드으로 시작 아이템을 살 수 있어요!</p><div class="gain"><img class="gi" src="${GOLDIMG()}" alt=""> +100 골드</div>`,[{label:'고마워!',fn:()=>closeModal()}]);},600);}
+   modal(`<div class="ribbon">오늘의 선물</div><img class="chest" src="${BOXURL()}" alt=""><p>매일 놀러 오면 골드 100개를 줘요.<br>골드로 말랑이 옷과 집 가구를 살 수 있어요!</p><div class="gain"><img class="gi" src="${GOLDIMG()}" alt=""> +100 골드</div>`,[{label:'고마워!',fn:()=>closeModal()}]);},600);}
  $('#rkBest').textContent=RANK.best()?'최고 '+RANK.best().toLocaleString():'점수 도전!';
  $('#houseProgS').textContent='꾸미기 '+homeDone()+'/'+HOME_SLOTS.length;
  HM.jump=1;
